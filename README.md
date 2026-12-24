@@ -1,3 +1,5 @@
+<img src="autoshell.svg" width="92" alt="AutoShell nautilus A">
+
 # AutoShell BASE
 
 Draw, Write, Paint and Publish are four editors in a local-first desktop suite.

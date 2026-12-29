@@ -1,0 +1,18 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Origin: TraverseLogic
+Label: AutoShell Beta
+Suite: raw/refs/heads/apt/beta/
+Codename: raw/refs/heads/apt/beta/
+Architectures: amd64
+Date: Tue, 29 Dec 2026 18:33:51 +0000
+SHA256:
+ 20d8755933f3257fc8e9c611f3a948cc577cf69eaf0928b09cb1da6e7bd4628b 1387 Packages
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYIAB0WIQRxJHB7YgEKLXU7cUqTts3VegxnuQUCazP9EAAKCRCTts3Vegxn
+uY80AP9voX9JsPwtnZvWEouIMD66rcrOSsXEr63DEUP6qBjWlAEAhFrb/6i9R1Kg
+WBBW4gCp2PYZ72giaJHw1yRmk/6HwgU=
+=JnkD
+-----END PGP SIGNATURE-----

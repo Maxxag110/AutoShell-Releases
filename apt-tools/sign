@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+fpr=7124707B62010A2D753B714A93B6CDD57A0C67B9
+export GNUPGHOME="$RUNNER_TEMP/apt-private"
+mkdir -m700 "$GNUPGHOME"
+trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$GNUPGHOME"' EXIT
+key=$SIGNING_KEY
+unset SIGNING_KEY
+printf '%s\n' "$key" | gpg --batch --import
+unset key
+cd public
+gpg --batch --armor --export "$fpr!" > autoshell.asc
+test -s autoshell.asc
+gpg --batch --local-user "$fpr!" --digest-algo SHA256 --clearsign -o beta/InRelease beta/Release
+gpg --batch --verify beta/InRelease
+echo "Signing fingerprint: $fpr"

@@ -1,0 +1,33 @@
+name: Publish signed AutoShell beta APT
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published beta tag
+        required: true
+        default: v0.9.0-beta.1
+  release:
+    types: [published]
+permissions:
+  contents: write
+concurrency: autoshell-apt
+jobs:
+  publish:
+    if: github.repository == 'Maxxag110/AutoShell-Releases' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.release.prerelease && contains(github.event.release.tag_name, '-beta.')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Index published package and verify checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: bash apt-tools/index
+      - name: Sign archive
+        env:
+          SIGNING_KEY: ${{ secrets.AUTOSHELL_APT_SIGNING_KEY }}
+        run: bash apt-tools/sign
+      - name: Verify locally, publish and test public APT download
+        run: bash apt-tools/publish

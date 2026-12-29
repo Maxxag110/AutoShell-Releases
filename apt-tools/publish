@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+base="https://github.com/$GITHUB_REPOSITORY"
+suite=raw/refs/heads/apt/beta/
+root=$PWD
+mkdir -p raw/refs/heads
+ln -s "$root/public" raw/refs/heads/apt
+check() (
+  set -e
+  mkdir -p "$2/lists/partial"
+  cd "$2"
+  echo "deb [arch=amd64 signed-by=$root/public/autoshell.asc] $1/ $suite" > beta.list
+  opts=(-o Dir::Etc::sourcelist="$PWD/beta.list" -o Dir::Etc::sourceparts=- -o Dir::State::lists="$PWD/lists" -o Dir::Cache="$PWD" -o APT::Update::Error-Mode=any -o Acquire::Languages=none)
+  apt-get "${opts[@]}" update || exit 1
+  apt-get "${opts[@]}" download autoshell-base || exit 1
+  cmp ./*.deb "$root"/releases/download/*/*.deb
+)
+check "file:$root" local-check
+cp -r public/* archive/
+git -C archive add beta/Packages beta/Release beta/InRelease autoshell.asc
+if ! git -C archive diff --cached --quiet; then
+  git -C archive -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Index $(grep '^Version:' public/beta/Packages)"
+  git -C archive push origin HEAD:refs/heads/apt
+fi
+for i in {1..8}; do
+  if check "$base" "remote-check-$i"; then
+    echo "Public APT download verified"
+    exit 0
+  fi
+  sleep 40
+done
+exit 1

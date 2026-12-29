@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+[[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+asset=AutoShell-BASE-amd64.deb
+gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+jq -e --arg tag "$TAG" '.tag_name==$tag and .prerelease and (.draft|not) and .published_at!=null' release.json
+digest=$(jq -er '.assets[]|select(.name=="AutoShell-BASE-amd64.deb")|.digest' release.json)
+[[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+mkdir -p "releases/download/$TAG" public/beta
+gh release download "$TAG" -p "$asset" -p SHA256SUMS -D "releases/download/$TAG"
+deb="releases/download/$TAG/$asset"
+echo "${digest#sha256:}  $deb" | sha256sum -c -
+grep -E "^${digest#sha256:} [ *](\./)?AutoShell-BASE-amd64\.deb$" "releases/download/$TAG/SHA256SUMS"
+test "$(dpkg-deb -f "$deb" Package)" = autoshell-base
+test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+version=$(dpkg-deb -f "$deb" Version)
+[[ $version == "${TAG#v}"* || $version == "$(sed 's/^v//;s/-beta/~beta/' <<<"$TAG")"+* ]]
+if git ls-remote --exit-code origin refs/heads/apt; then
+  git fetch origin refs/heads/apt
+  git worktree add --detach archive FETCH_HEAD
+  old=$(awk '/^Version:/{print $2}' archive/beta/Packages)
+  if [[ "$version" == "$old" ]]; then
+    grep -Fx "SHA256: ${digest#sha256:}" archive/beta/Packages
+  else
+    dpkg --compare-versions "$version" gt "$old"
+  fi
+else
+  git worktree add --detach archive HEAD
+  git -C archive switch --orphan apt
+fi
+dpkg-scanpackages releases /dev/null > public/beta/Packages
+test "$(grep -c '^Package:' public/beta/Packages)" = 1
+grep -Fx "Filename: $deb" public/beta/Packages
+grep -Fx "SHA256: ${digest#sha256:}" public/beta/Packages
+cd public/beta
+{
+  echo 'Origin: TraverseLogic'
+  echo 'Label: AutoShell Beta'
+  echo 'Suite: raw/refs/heads/apt/beta/'
+  echo 'Codename: raw/refs/heads/apt/beta/'
+  echo 'Architectures: amd64'
+  echo "Date: $(LC_ALL=C date -Ru)"
+  echo 'SHA256:'
+  printf ' %s %s Packages\n' "$(sha256sum Packages | cut -d' ' -f1)" "$(stat -c%s Packages)"
+} > Release
